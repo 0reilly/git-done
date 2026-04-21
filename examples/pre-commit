@@ -1,0 +1,19 @@
+#!/bin/bash
+# Pre-commit hook: ensure today's work summary is generated before committing.
+# Install: cp examples/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+
+# Run git-done for the repo being committed in, with quiet dry-run to verify
+# there are commits today. Adjust flags as needed.
+
+cd "$(dirname "$0")/../.." || exit 1
+
+# Example: fail the commit if no work was done today (uncomment to enable)
+# if ! ./git-done . --today --dry-run > /dev/null 2>&1; then
+#     echo "No commits found today. Are you sure you want to commit?"
+#     exit 1
+# fi
+
+# Example: auto-generate a daily summary file (uncomment to enable)
+# ./git-done . --today --output docs/daily-summary.md --dry-run
+
+exit 0

@@ -123,6 +123,39 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--all-authors` | Include everyone's commits |
 | `--depth 3` | Limit directory recursion |
 
+## Shell Completions
+
+### Bash
+
+Copy `completions/git-done.bash` to your bash completions directory:
+
+```bash
+mkdir -p ~/.bash_completion.d
+cp completions/git-done.bash ~/.bash_completion.d/git-done
+# Add to ~/.bashrc if needed:
+# [ -d ~/.bash_completion.d ] && source ~/.bash_completion.d/git-done
+```
+
+### Zsh
+
+Copy `completions/_git-done` to a directory in your `$fpath`:
+
+```bash
+mkdir -p ~/.zsh/completions
+cp completions/_git-done ~/.zsh/completions/
+# Ensure ~/.zsh/completions is in $fpath in ~/.zshrc
+```
+
+## Pre-commit Hook
+
+An example hook is included in `examples/pre-commit`. It can be used to auto-generate daily summaries or warn when no commits exist before a push.
+
+```bash
+# Install the hook locally
+cp examples/pre-commit .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
 ## Development
 
 ```bash

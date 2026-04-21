@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "git-done"
+version = "0.2.0"
+description = "Generate standup summaries from recent git activity across repos"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Your Name", email = "you@example.com"},
+]
+keywords = ["git", "cli", "standup", "productivity", "developer-tools"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Topic :: Utilities",
+]
+
+[project.scripts]
+git-done = "git_done.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/yourname/git-done"
+Repository = "https://github.com/yourname/git-done"
+Issues = "https://github.com/yourname/git-done/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["git_done*"]

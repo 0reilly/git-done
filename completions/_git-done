@@ -1,0 +1,26 @@
+#compdef git-done
+
+_git-done() {
+    local curcontext="$curcontext" state line
+    typeset -A opt_args
+
+    _arguments -C \
+        '(-t --today)'{-t,--today}'[Since 9am today (or last workday)]' \
+        '(-w --week)'{-w,--week}'[Since start of this week (Monday)]' \
+        '(-s --since)'{-s,--since}'[Git time spec]:time spec:' \
+        '(-a --author)'{-a,--author}'[Filter by email]:email:' \
+        '--depth[Max scan depth]:depth:(1 2 3 4 5 6 7 8 9 10)' \
+        '(-m --md)'{-m,--md}'[Markdown output]' \
+        '--stats[Show files changed and line counts]' \
+        '--all-authors[Include all authors]' \
+        '(-i --interactive)'{-i,--interactive}'[Pick repos interactively]' \
+        '--dry-run[Preview repos that would be scanned]' \
+        '(-c --copy)'{-c,--copy}'[Copy output to clipboard]' \
+        '(-o --output)'{-o,--output}'[Save output to file]:file:_files' \
+        '--no-stats[Hide diff stats]' \
+        '(-v --version)'{-v,--version}'[Show version]' \
+        '(-h --help)'{-h,--help}'[Show help]' \
+        '*:directory:_directories'
+}
+
+_git-done "$@"
