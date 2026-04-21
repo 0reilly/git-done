@@ -69,3 +69,17 @@ def test_quiet_flag():
     assert result.returncode == 0
     assert "Saved to" not in result.stdout
     assert "Standup Summary" not in result.stdout
+
+
+def test_init_creates_config():
+    tmp = tempfile.mkdtemp()
+    rc = Path(tmp) / ".git-donerc"
+    assert not rc.exists()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", "--init"],
+        capture_output=True, text=True, cwd=tmp,
+    )
+    assert result.returncode == 0
+    assert rc.exists()
+    text = rc.read_text()
+    assert "author" in text

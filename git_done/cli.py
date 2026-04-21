@@ -20,7 +20,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from git_done.config import load_config
+from git_done.config import load_config, DEFAULT_CONFIG
 from git_done.diff import get_repo_summary
 from git_done.utils import copy_to_clipboard, write_file, get_week_start, format_relative_time
 
@@ -324,11 +324,22 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.4")
+    parser.add_argument("--version", action="version", version="git-done 0.2.5")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
+    parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
 
     args = parser.parse_args()
+
+    if args.init:
+        rc = Path.cwd() / ".git-donerc"
+        if rc.exists():
+            print(f"{rc} already exists. Remove it first if you want to regenerate.")
+            sys.exit(0)
+        sample = json.dumps(DEFAULT_CONFIG, indent=2)
+        rc.write_text(sample)
+        print(f"Created {rc}")
+        sys.exit(0)
 
     root = Path(args.path).expanduser().resolve()
     if not root.exists():

@@ -45,6 +45,9 @@ git-done --today --exclude legacy --exclude vendor
 
 # Save to file and copy to clipboard
 git-done --today --md --output standup.md --copy
+
+# Scaffold a config file in the current directory
+git-done --init
 ```
 
 ## Example Output
@@ -127,6 +130,7 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--json` | JSON output for programmatic use |
 | `--exclude PATTERN` | Exclude repos matching pattern (repeatable) |
 | `--quiet` / `-q` | Suppress progress and non-essential messages |
+| `--init` | Create a sample `.git-donerc` in the current directory |
 | `--since "3 days ago"` | Custom time window |
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |
