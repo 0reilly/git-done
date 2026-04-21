@@ -40,6 +40,12 @@ git-done --dry-run ~/projects
 # JSON output for CI pipelines or dashboards
 git-done --today --json
 
+# CSV for spreadsheets or dashboards
+git-done --today --format csv
+
+# Jira/Confluence wiki markup
+git-done --today --format jira
+
 # Exclude noisy repos
 git-done --today --exclude legacy --exclude vendor
 
@@ -122,12 +128,13 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--today` | Since 9am today (or Friday 9am if weekend) |
 | `--week` | Since start of current week (Monday 00:00) |
 | `--stats` | Show files changed and line counts |
-| `--md` | Markdown output |
+| `--format` | Output format: `compact` (default), `markdown`, `json`, `csv`, `jira` |
 | `--interactive` / `-i` | Pick repos interactively |
 | `--dry-run` | Preview repos that would be scanned |
 | `--copy` / `-c` | Copy output to clipboard |
 | `--output FILE` / `-o FILE` | Save output to file |
-| `--json` | JSON output for programmatic use |
+| `--md` | Alias for `--format markdown` |
+| `--json` | Alias for `--format json` |
 | `--exclude PATTERN` | Exclude repos matching pattern (repeatable) |
 | `--quiet` / `-q` | Suppress progress and non-essential messages |
 | `--init` | Create a sample `.git-donerc` in the current directory |

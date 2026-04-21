@@ -349,6 +349,57 @@ def format_json(repos_data, since):
     return json.dumps(result, indent=2)
 
 
+def format_csv(repos_data, since):
+    """CSV output for spreadsheets or dashboards."""
+    lines = ["repo,branch,sha,subject,author,timestamp"]
+    for repo_path, info in repos_data.items():
+        for c in info["commits"]:
+            author = c.get("author", "")
+            ts = c.get("timestamp", "").replace(",", "")
+            subject = c["subject"].replace(",", " ")
+            lines.append(f'{info["name"]},{info["branch"]},{c["sha"]},"{subject}",{author},{ts}')
+    return "\n".join(lines)
+
+
+def format_jira(repos_data, since):
+    """Jira/Confluence wiki markup output."""
+    lines = []
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    lines.append(f"h2. Standup Summary ({now_str})")
+    lines.append("")
+    lines.append(f"*Activity since {since}*")
+    lines.append("")
+
+    active = {r: v for r, v in repos_data.items() if v["commits"]}
+    total_commits = sum(len(v["commits"]) for v in repos_data.values())
+
+    if total_commits == 0:
+        lines.append("No commits found.")
+        return "\n".join(lines)
+
+    lines.append(f"*Active repos:* {len(active)} | *Total commits:* {total_commits}")
+    lines.append("")
+
+    for repo_path, info in active.items():
+        name = info["name"]
+        branch = info["branch"]
+        commits = info["commits"]
+        stats = info.get("stats")
+
+        stat_line = ""
+        if stats:
+            stat_line = f" — {stats['commits']} commits, {stats['files']} files (+{stats['insertions']}/-{stats['deletions']})"
+
+        lines.append(f"h3. {name} ({branch}){stat_line}")
+        for c in commits:
+            rel = format_relative_time(c.get("timestamp", ""))
+            suffix = f" — {rel}" if rel else ""
+            lines.append(f"- {c['sha']} {c['subject']}{suffix}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def _progress(msg):
     """Print a progress message to stderr so it doesn't pollute stdout output."""
     print(msg, file=sys.stderr, end="", flush=True)
@@ -421,11 +472,12 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.7")
+    parser.add_argument("--version", action="version", version="git-done 0.2.8")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
     parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
     parser.add_argument("--group-by-author", "-g", action="store_true", help="Group commits by author (team standup mode)")
+    parser.add_argument("--format", choices=["compact", "markdown", "json", "csv", "jira"], default="compact", help="Output format (default: compact)")
 
     args = parser.parse_args()
 
@@ -524,14 +576,25 @@ Examples:
             repo, data = _scan_repo(repo)
             repos_data[repo] = data
 
-    if args.json:
+    fmt = args.format
+    if args.markdown:
+        fmt = "markdown"
+    elif args.json:
+        fmt = "json"
+
+    if group_by_author:
+        if fmt == "markdown":
+            output = format_markdown_by_author(repos_data, since)
+        else:
+            output = format_compact_by_author(repos_data, since)
+    elif fmt == "json":
         output = format_json(repos_data, since)
-    elif group_by_author and args.markdown:
-        output = format_markdown_by_author(repos_data, since)
-    elif group_by_author:
-        output = format_compact_by_author(repos_data, since)
-    elif args.markdown:
+    elif fmt == "markdown":
         output = format_markdown(repos_data, since)
+    elif fmt == "csv":
+        output = format_csv(repos_data, since)
+    elif fmt == "jira":
+        output = format_jira(repos_data, since)
     else:
         output = format_compact(repos_data, since)
 
