@@ -131,6 +131,7 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--exclude PATTERN` | Exclude repos matching pattern (repeatable) |
 | `--quiet` / `-q` | Suppress progress and non-essential messages |
 | `--init` | Create a sample `.git-donerc` in the current directory |
+| `--group-by-author` / `-g` | Group commits by author (team standup mode) |
 | `--since "3 days ago"` | Custom time window |
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |

@@ -108,3 +108,16 @@ def test_parallel_scan_multiple_repos():
     assert "repo-a" in result.stdout
     assert "repo-b" in result.stdout
     assert "repo-c" in result.stdout
+
+
+def test_group_by_author():
+    """--group-by-author should produce author-grouped output."""
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--group-by-author"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "Team Standup" in result.stdout
+    assert "t@t.com" in result.stdout
+    assert "x" in result.stdout

@@ -95,12 +95,15 @@ def discover_repos(root_path, max_depth=5, ignore_patterns=None):
     return sorted(unique, key=lambda p: p.name.lower())
 
 
-def get_commits(repo_path, since, author_email=None, max_commits=20):
+def get_commits(repo_path, since, author_email=None, max_commits=20, include_author=False):
     """Get commits since a time spec, optionally filtering by author."""
+    fmt = "%h|%s|%ci"
+    if include_author:
+        fmt = "%h|%s|%ci|%ae"
     args = [
         "log",
         f"--since={since}",
-        "--format=%h|%s|%ci",
+        f"--format={fmt}",
         "--no-merges",
         "--reverse",
     ]
@@ -113,10 +116,13 @@ def get_commits(repo_path, since, author_email=None, max_commits=20):
 
     commits = []
     for line in stdout.splitlines()[:max_commits]:
-        parts = line.split("|", 2)
-        if len(parts) != 3:
+        parts = line.split("|", 3)
+        if len(parts) < 3:
             continue
-        commits.append({"sha": parts[0], "subject": parts[1], "timestamp": parts[2]})
+        commit = {"sha": parts[0], "subject": parts[1], "timestamp": parts[2]}
+        if include_author and len(parts) >= 4:
+            commit["author"] = parts[3]
+        commits.append(commit)
     return commits
 
 
@@ -250,6 +256,76 @@ def format_markdown(repos_data, since):
     return "\n".join(lines)
 
 
+def _collect_by_author(repos_data):
+    """Group commits across repos by author email."""
+    from collections import defaultdict
+    authors = defaultdict(list)
+    for repo_path, info in repos_data.items():
+        for c in info["commits"]:
+            authors[c.get("author", "unknown")].append({
+                "sha": c["sha"],
+                "subject": c["subject"],
+                "timestamp": c.get("timestamp", ""),
+                "repo": info["name"],
+                "branch": info["branch"],
+            })
+    return authors
+
+
+def format_compact_by_author(repos_data, since):
+    """Terminal-friendly output grouped by author."""
+    lines = []
+    now_str = datetime.now().strftime("%a %b %d, %H:%M")
+    lines.append(f"Team Standup  •  {now_str}  •  since {since}")
+    lines.append("")
+
+    authors = _collect_by_author(repos_data)
+    if not authors:
+        lines.append("No commits found. Widening the window with --since.")
+        return "\n".join(lines)
+
+    total_commits = sum(len(v) for v in authors.values())
+    lines.append(f"Active authors: {len(authors)}  |  Total commits: {total_commits}\n")
+
+    for author, commits in sorted(authors.items(), key=lambda x: -len(x[1])):
+        name = author.split("@")[0] if "@" in author else author
+        lines.append(f"• {name} ({author})  —  {len(commits)} commits")
+        for c in commits:
+            rel = format_relative_time(c.get("timestamp", ""))
+            suffix = f"  ({rel})" if rel else ""
+            lines.append(f"    {c['sha']}  {c['subject']}  [{c['repo']}/{c['branch']}]{suffix}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def format_markdown_by_author(repos_data, since):
+    """Markdown output grouped by author."""
+    lines = []
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    lines.append(f"# Team Standup ({now_str})\n")
+    lines.append(f"*Activity since {since}*\n")
+
+    authors = _collect_by_author(repos_data)
+    if not authors:
+        lines.append("No commits found. Either everyone took a break, or try widening the time window with `--since`.\n")
+        return "\n".join(lines)
+
+    total_commits = sum(len(v) for v in authors.values())
+    lines.append(f"**Active authors:** {len(authors)}  |  **Total commits:** {total_commits}\n")
+
+    for author, commits in sorted(authors.items(), key=lambda x: -len(x[1])):
+        name = author.split("@")[0] if "@" in author else author
+        lines.append(f"## {name} ({author}) — {len(commits)} commits")
+        for c in commits:
+            rel = format_relative_time(c.get("timestamp", ""))
+            suffix = f" — {rel}" if rel else ""
+            lines.append(f"- `{c['sha']}` {c['subject']} (`{c['repo']}/{c['branch']}`){suffix}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def format_json(repos_data, since):
     """JSON output for programmatic consumption."""
     active = {r: v for r, v in repos_data.items() if v["commits"]}
@@ -345,10 +421,11 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.6")
+    parser.add_argument("--version", action="version", version="git-done 0.2.7")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
     parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
+    parser.add_argument("--group-by-author", "-g", action="store_true", help="Group commits by author (team standup mode)")
 
     args = parser.parse_args()
 
@@ -398,12 +475,21 @@ Examples:
 
     show_stats = args.stats or (defaults.get("show_stats", True) and not args.no_stats)
 
+    group_by_author = args.group_by_author
+    if group_by_author and not args.all_authors:
+        author = None  # need all commits to group properly
+
     def _scan_repo(repo):
         """Scan a single repo; used by ThreadPoolExecutor."""
         try:
             name = get_repo_name(repo)
             branch = get_branch(repo)
-            commits = get_commits(repo, since, author_email=author, max_commits=defaults.get("max_commits_per_repo", 20))
+            commits = get_commits(
+                repo, since,
+                author_email=author,
+                max_commits=defaults.get("max_commits_per_repo", 20),
+                include_author=group_by_author,
+            )
             stats = None
             dirty = False
             if show_stats and commits:
@@ -440,6 +526,10 @@ Examples:
 
     if args.json:
         output = format_json(repos_data, since)
+    elif group_by_author and args.markdown:
+        output = format_markdown_by_author(repos_data, since)
+    elif group_by_author:
+        output = format_compact_by_author(repos_data, since)
     elif args.markdown:
         output = format_markdown(repos_data, since)
     else:
