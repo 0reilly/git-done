@@ -97,7 +97,7 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 
 ## Built with Sweet CLI
 
-Built with Sweet CLI in {DURATION}, cost ${COST}.
+Built with Sweet CLI in 2m 51s, cost $3.22.
 
 ## License
 
