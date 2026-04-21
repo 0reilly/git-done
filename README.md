@@ -22,14 +22,23 @@ git-done
 # Since 9am today (or last workday if it's the weekend)
 git-done --today
 
+# Since start of this week (Monday 00:00)
+git-done --week
+
 # Markdown for Slack/Notion
 git-done --today --md
 
 # Include diff stats (files changed, lines added/removed)
 git-done --today --stats
 
-# Scan a specific directory
-git-done ~/projects --today --stats
+# Pick repos interactively
+git-done --today --interactive
+
+# Preview what would be scanned without generating output
+git-done --dry-run ~/projects
+
+# Save to file and copy to clipboard
+git-done --today --md --output standup.md --copy
 ```
 
 ## Example Output
@@ -67,6 +76,19 @@ Active repos: 3  |  Total commits: 7
 - `e4f5g6h` Fix auth token refresh edge case
 ```
 
+## Interactive Mode
+
+```bash
+git-done --interactive
+# Found 12 repo(s). Toggle with number + Enter, 'a' for all, 'q' to skip.
+#   [1] api-service
+#   [2] web-app
+#   [3] infra
+# Toggle [1-12] / [a]ll / [n]one / [d]one: a
+#   → All selected
+# Toggle [1-12] / [a]ll / [n]one / [d]one: d
+```
+
 ## Configuration
 
 Create `.git-donerc` in your home directory or any repo root:
@@ -77,7 +99,8 @@ Create `.git-donerc` in your home directory or any repo root:
   "since": "24 hours ago",
   "show_stats": true,
   "max_commits_per_repo": 20,
-  "exclude_repos": ["legacy-monolith"]
+  "exclude_repos": ["legacy-monolith"],
+  "ignore_patterns": ["node_modules", "vendor", ".venv"]
 }
 ```
 
@@ -88,12 +111,26 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | Flag | Description |
 |------|-------------|
 | `--today` | Since 9am today (or Friday 9am if weekend) |
+| `--week` | Since start of current week (Monday 00:00) |
 | `--stats` | Show files changed and line counts |
 | `--md` | Markdown output |
+| `--interactive` / `-i` | Pick repos interactively |
+| `--dry-run` | Preview repos that would be scanned |
+| `--copy` / `-c` | Copy output to clipboard |
+| `--output FILE` / `-o FILE` | Save output to file |
 | `--since "3 days ago"` | Custom time window |
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |
 | `--depth 3` | Limit directory recursion |
+
+## Development
+
+```bash
+make install   # pip install -e .
+make test      # pytest
+make demo      # run against this repo
+make lint      # quick syntax check
+```
 
 ## Built with Sweet CLI
 

@@ -21,6 +21,7 @@ from pathlib import Path
 
 from git_done.config import load_config
 from git_done.diff import get_repo_summary
+from git_done.utils import copy_to_clipboard, write_file, get_week_start
 
 
 def run_git(repo_path, args):
@@ -223,6 +224,41 @@ def format_markdown(repos_data, since):
     return "\n".join(lines)
 
 
+def interactive_select(repos):
+    """Prompt user to select repos interactively. Returns list of selected repos."""
+    print(f"\nFound {len(repos)} repo(s). Toggle with number + Enter, 'a' for all, 'q' to skip.\n")
+    for i, repo in enumerate(repos, 1):
+        print(f"  [{i}] {repo.name}")
+    print()
+
+    selected = set(range(len(repos)))
+    while True:
+        choice = input("Toggle [1-{}] / [a]ll / [n]one / [d]one: ".format(len(repos))).strip().lower()
+        if choice == "a":
+            selected = set(range(len(repos)))
+            print("  → All selected")
+        elif choice == "n":
+            selected = set()
+            print("  → None selected")
+        elif choice == "d" or choice == "":
+            break
+        elif choice.isdigit():
+            idx = int(choice) - 1
+            if 0 <= idx < len(repos):
+                if idx in selected:
+                    selected.discard(idx)
+                    print(f"  → {repos[idx].name} deselected")
+                else:
+                    selected.add(idx)
+                    print(f"  → {repos[idx].name} selected")
+            else:
+                print("  → Invalid number")
+        else:
+            print("  → Unknown command")
+
+    return [repos[i] for i in sorted(selected)]
+
+
 def main():
     defaults = load_config()
 
@@ -233,19 +269,26 @@ def main():
 Examples:
   git-done                          # last 24h, current dir
   git-done --today                  # since 9am today (or Friday if weekend)
+  git-done --week                   # since Monday
   git-done ~/projects --md          # markdown for Slack
   git-done --stats                  # include files/lines changed
+  git-done --interactive            # pick repos interactively
   git-done --since "3 days ago" --author "dev@example.com"
         """,
     )
     parser.add_argument("path", nargs="?", default=".", help="Root directory to scan")
     parser.add_argument("--since", default=defaults["since"], help="Git time spec (default: '24 hours ago')")
     parser.add_argument("--today", action="store_true", help="Since 9am today (or last workday)")
+    parser.add_argument("--week", action="store_true", help="Since start of this week (Monday)")
     parser.add_argument("--author", default=defaults["author"], help="Filter by author email (default: auto-detect)")
     parser.add_argument("--depth", type=int, default=defaults["depth"], help="Max scan depth (default: 5)")
     parser.add_argument("--md", "--markdown", action="store_true", dest="markdown", help="Markdown output")
     parser.add_argument("--stats", action="store_true", help="Show files changed and line counts")
     parser.add_argument("--all-authors", action="store_true", help="Include all authors")
+    parser.add_argument("--interactive", "-i", action="store_true", help="Interactively select repos")
+    parser.add_argument("--dry-run", action="store_true", help="List repos that would be scanned and exit")
+    parser.add_argument("--copy", "-c", action="store_true", help="Copy output to clipboard")
+    parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--version", action="version", version="git-done 0.2.0")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
 
@@ -256,12 +299,28 @@ Examples:
         print(f"Error: path not found: {root}", file=sys.stderr)
         sys.exit(1)
 
-    since = get_default_since_today() if args.today else args.since
+    since = args.since
+    if args.today:
+        since = get_default_since_today()
+    elif args.week:
+        since = get_week_start()
 
     repos = discover_repos(root, max_depth=args.depth, ignore_patterns=defaults.get("ignore_patterns"))
     if not repos:
         print(f"No git repos found under {root}", file=sys.stderr)
         sys.exit(1)
+
+    if args.dry_run:
+        print(f"Would scan {len(repos)} repo(s) since {since}:")
+        for repo in repos:
+            print(f"  • {repo.name}")
+        sys.exit(0)
+
+    if args.interactive:
+        repos = interactive_select(repos)
+        if not repos:
+            print("No repos selected. Exiting.")
+            sys.exit(0)
 
     author = args.author
     if not author and not args.all_authors:
@@ -289,7 +348,18 @@ Examples:
     else:
         output = format_compact(repos_data, since)
 
-    print(output)
+    # Output
+    if args.output:
+        write_file(args.output, output)
+        print(f"Saved to {args.output}")
+    else:
+        print(output)
+
+    if args.copy:
+        if copy_to_clipboard(output):
+            print("\n📋 Copied to clipboard.")
+        else:
+            print("\n⚠️  Could not copy to clipboard (install xclip on Linux).", file=sys.stderr)
 
 
 if __name__ == "__main__":
