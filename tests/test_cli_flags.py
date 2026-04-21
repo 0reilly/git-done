@@ -58,3 +58,14 @@ def test_exclude_pattern():
     )
     assert result.returncode == 0
     assert repo.name not in result.stdout
+
+
+def test_quiet_flag():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--quiet", "--output", str(repo.parent / "q.txt")],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "Saved to" not in result.stdout
+    assert "Standup Summary" not in result.stdout

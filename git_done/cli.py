@@ -324,8 +324,9 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.3")
+    parser.add_argument("--version", action="version", version="git-done 0.2.4")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
+    parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
 
     args = parser.parse_args()
 
@@ -366,10 +367,10 @@ Examples:
     show_stats = args.stats or (defaults.get("show_stats", True) and not args.no_stats)
 
     repos_data = {}
-    if len(repos) > 5:
+    if len(repos) > 5 and not args.quiet:
         _progress(f"Scanning {len(repos)} repos ")
     for repo in repos:
-        if len(repos) > 5:
+        if len(repos) > 5 and not args.quiet:
             _progress(".")
         name = get_repo_name(repo)
         branch = get_branch(repo)
@@ -383,7 +384,7 @@ Examples:
             "commits": commits,
             "stats": stats,
         }
-    if len(repos) > 5:
+    if len(repos) > 5 and not args.quiet:
         _progress(" done\n")
 
     if args.json:
@@ -396,11 +397,12 @@ Examples:
     # Output
     if args.output:
         write_file(args.output, output)
-        print(f"Saved to {args.output}")
+        if not args.quiet:
+            print(f"Saved to {args.output}")
     else:
         print(output)
 
-    if args.copy:
+    if args.copy and not args.quiet:
         if copy_to_clipboard(output):
             print("\n📋 Copied to clipboard.")
         else:

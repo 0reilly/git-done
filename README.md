@@ -126,6 +126,7 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--output FILE` / `-o FILE` | Save output to file |
 | `--json` | JSON output for programmatic use |
 | `--exclude PATTERN` | Exclude repos matching pattern (repeatable) |
+| `--quiet` / `-q` | Suppress progress and non-essential messages |
 | `--since "3 days ago"` | Custom time window |
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |
