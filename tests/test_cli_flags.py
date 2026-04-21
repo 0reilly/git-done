@@ -167,6 +167,32 @@ def test_format_compact_default():
     assert "# Standup Summary" not in result.stdout
 
 
+def test_limit_flag():
+    """--limit should cap total commits shown."""
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    root = Path(tmp)
+    for name in ("repo-a", "repo-b"):
+        r = root / name
+        r.mkdir()
+        subprocess.run(["git", "init"], cwd=r, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=r, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "T"], cwd=r, capture_output=True)
+        (r / "f.txt").write_text(name)
+        subprocess.run(["git", "add", "."], cwd=r, capture_output=True)
+        subprocess.run(["git", "commit", "-m", f"init {name}"], cwd=r, capture_output=True)
+        (r / "f2.txt").write_text(name + "2")
+        subprocess.run(["git", "add", "."], cwd=r, capture_output=True)
+        subprocess.run(["git", "commit", "-m", f"second {name}"], cwd=r, capture_output=True)
+
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(root), "--since", "1 week ago", "--limit", "2"],
+        capture_output=True, text=True, cwd=str(root),
+    )
+    assert result.returncode == 0
+    assert "Total commits: 2" in result.stdout or "Total commits: 2" in result.stdout
+
+
 def test_grep_filter():
     """--grep should filter commits by message."""
     repo = setup_repo_with_commit()

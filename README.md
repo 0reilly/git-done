@@ -144,6 +144,7 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |
 | `--grep "fix"` | Filter commits by message regex |
+| `--limit 10` / `-n 10` | Max total commits across all repos |
 | `--depth 3` | Limit directory recursion |
 
 ## Shell Completions

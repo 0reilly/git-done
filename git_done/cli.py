@@ -260,6 +260,26 @@ def format_markdown(repos_data, since):
     return "\n".join(lines)
 
 
+def _limit_commits_globally(repos_data, limit):
+    """Trim repos_data to the most recent `limit` commits across all repos."""
+    if not limit:
+        return repos_data
+    all_commits = []
+    for repo_path, info in repos_data.items():
+        for c in info["commits"]:
+            all_commits.append((c.get("timestamp", ""), repo_path, c))
+    all_commits.sort(key=lambda x: x[0], reverse=True)
+    kept = set()
+    for _, repo_path, c in all_commits[:limit]:
+        kept.add((id(repo_path), c["sha"]))
+    for repo_path, info in repos_data.items():
+        info["commits"] = [
+            c for c in info["commits"]
+            if (id(repo_path), c["sha"]) in kept
+        ]
+    return repos_data
+
+
 def _collect_by_author(repos_data):
     """Group commits across repos by author email."""
     from collections import defaultdict
@@ -477,7 +497,7 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.10")
+    parser.add_argument("--version", action="version", version="git-done 0.2.11")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
     parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
@@ -485,6 +505,7 @@ Examples:
     parser.add_argument("--format", choices=["compact", "markdown", "json", "csv", "jira"], default="compact", help="Output format (default: compact)")
     parser.add_argument("--grep", default=None, help="Filter commits by message regex (git --grep)")
     parser.add_argument("--max-commits", type=int, default=None, help="Max commits per repo (overrides config)")
+    parser.add_argument("--limit", "-n", type=int, default=None, help="Max total commits across all repos (most recent first)")
 
     args = parser.parse_args()
 
@@ -590,6 +611,9 @@ Examples:
         fmt = "markdown"
     elif args.json:
         fmt = "json"
+
+    if args.limit:
+        repos_data = _limit_commits_globally(repos_data, args.limit)
 
     if group_by_author:
         if fmt == "markdown":
