@@ -10,7 +10,6 @@ setup(
     entry_points={
         "console_scripts": [
             "git-done=git_done.cli:main",
-            "sweet-cost=git_done.cost:main",
         ],
     },
 )

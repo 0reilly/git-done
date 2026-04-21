@@ -60,29 +60,7 @@ Active repos: 3 | Total commits: 7
 
 ## Built with Sweet CLI
 
-Built with Sweet CLI. This project is small enough that we skipped a formal cost snapshot mid-build, but see `sweet-cost` below for transparent tracking on future projects.
-
-## Track Your Cost (included)
-
-`sweet-cost` — a zero-dependency companion script that hits the Sweet CLI billing relay and shows your real balance and per-project session costs.
-
-```bash
-./sweet-cost balance
-# Current balance:    $0.00
-# Month-to-date cost: $507.48
-
-./sweet-cost start my-new-tool
-# ... do your Sweet CLI build ...
-./sweet-cost end my-new-tool
-# 📊 Project: my-new-tool
-#    Duration:     0:18:32
-#    Cost:         $0.31
-#
-#    Add this to your README:
-#    Built with Sweet CLI in 0:18:32, cost $0.31.
-```
-
-`sweet-cost` reads `~/.sweet/config.json` (created when you `sweet login`) and polls `https://billing.sweetcli.com/billing/usage/monthly`. No external dependencies.
+Built with Sweet CLI in ~5 minutes. Cost was not independently metered for this build.
 
 ## License
 
