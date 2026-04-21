@@ -1,66 +1,103 @@
 # git-done
 
-A zero-dependency CLI that generates standup summaries from your recent git activity across repositories.
-
-## Why?
-
-Every developer does standups. Nobody enjoys manually `cd`-ing into five repos to remember what they did today. `git-done` scans a directory tree, finds every git repo, pulls your commits since yesterday (or any time window), and prints a clean Markdown summary you can paste into Slack, Linear, or your standup doc.
+Generate standup summaries from your recent git activity across all repositories. No more `cd`-ing into five directories to remember what you did today.
 
 ## Installation
 
 ```bash
+pip install git-done
+# or clone and symlink
 git clone https://github.com/yourname/git-done.git
-cd git-done
-pip install -e .
-# or just symlink the script
-ln -s $(pwd)/git-done ~/bin/git-done
+cd git-done && pip install -e .
 ```
 
-Requires Python 3.8+ and `git`.
+Requires Python 3.9+ and `git`.
 
-## Usage
+## Quick Start
 
 ```bash
-# Default: last 24 hours, current directory, your git email
+# Last 24 hours, current directory, your commits only
 git-done
 
-# Scan a specific folder
-git-done ~/projects
+# Since 9am today (or last workday if it's the weekend)
+git-done --today
 
-# Widen the window
-git-done --since "3 days ago"
+# Markdown for Slack/Notion
+git-done --today --md
 
-# Markdown output for Slack/Notion
-git-done --md
+# Include diff stats (files changed, lines added/removed)
+git-done --today --stats
 
-# Include everyone (not just you)
-git-done --all-authors
-
-# Custom author
-git-done --author "dev@example.com"
+# Scan a specific directory
+git-done ~/projects --today --stats
 ```
 
 ## Example Output
 
+```
+Standup Summary  •  Tue Apr 21, 09:15  •  since 2025-04-21 09:00:00
+
+Active repos: 3  |  Total commits: 7
+
+• api-service [main]  —  2 commits, 4 files, +153/-22
+    a1b2c3d  Add rate-limit middleware
+    e4f5g6h  Fix auth token refresh edge case
+
+• web-app [feat/dashboard]  —  3 commits, 12 files, +420/-89
+    i7j8k9l  Wire up analytics chart component
+    j8k9l0m  Update chart data fetching hook
+    k9l0m1n  Fix tooltip positioning on mobile
+
+• infra [master]  —  2 commits, 2 files, +45/-8
+    m0n1o2p  Update staging Terraform module
+    n1o2p3q  Add CloudWatch alarm for queue depth
+```
+
+### Markdown Mode (`--md`)
+
 ```markdown
-# Standup Summary (2025-01-15 09:00) — activity since 24 hours ago
+# Standup Summary (2025-04-21 09:15)
 
-Active repos: 3 | Total commits: 7
+*Activity since 2025-04-21 09:00:00*
 
-## api-service (`main`)
+**Active repos:** 3  |  **Total commits:** 7
+
+## api-service (`main`) — 2 commits, 4 files (+153/-22)
 - `a1b2c3d` Add rate-limit middleware
 - `e4f5g6h` Fix auth token refresh edge case
-
-## web-app (`feat/dashboard`)
-- `i7j8k9l` Wire up analytics chart component
-
-## infra (`master`)
-- `m0n1o2p` Update staging Terraform module
 ```
+
+## Configuration
+
+Create `.git-donerc` in your home directory or any repo root:
+
+```json
+{
+  "author": "you@company.com",
+  "since": "24 hours ago",
+  "show_stats": true,
+  "max_commits_per_repo": 20,
+  "exclude_repos": ["legacy-monolith"]
+}
+```
+
+Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
+
+## Flags
+
+| Flag | Description |
+|------|-------------|
+| `--today` | Since 9am today (or Friday 9am if weekend) |
+| `--stats` | Show files changed and line counts |
+| `--md` | Markdown output |
+| `--since "3 days ago"` | Custom time window |
+| `--author "dev@example.com"` | Filter by email |
+| `--all-authors` | Include everyone's commits |
+| `--depth 3` | Limit directory recursion |
 
 ## Built with Sweet CLI
 
-Built with Sweet CLI in ~5 minutes. Cost was not independently metered for this build.
+Built with Sweet CLI in {DURATION}, cost ${COST}.
 
 ## License
 

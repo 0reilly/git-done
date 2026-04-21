@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
 """
-git-done: Generate standup summaries from recent git activity across repos.
+git-done: Generate standup summaries from recent git activity.
 
 Usage:
     git-done [options] [PATH]
 
 Examples:
-    git-done                    # scan current directory
-    git-done ~/projects         # scan a specific directory
-    git-done --since "2 days ago" --author "john@example.com"
+    git-done                    # last 24h, current dir, auto-detect author
+    git-done --today            # since 9am today (or since last workday if weekend)
+    git-done ~/projects --md    # markdown output for Slack/Notion
+    git-done --stats            # include diff stats (files, lines changed)
 """
 
 import argparse
 import os
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
+from git_done.config import load_config
+from git_done.diff import get_repo_summary
 
-def run_git_command(repo_path, args):
+
+def run_git(repo_path, args):
     """Run a git command and return stdout, or None on failure."""
     try:
         result = subprocess.run(
@@ -37,16 +41,13 @@ def run_git_command(repo_path, args):
 
 def get_current_user_email(repo_path):
     """Get the git user.email for a repo, falling back to global config."""
-    email = run_git_command(repo_path, ["config", "user.email"])
+    email = run_git(repo_path, ["config", "user.email"])
     if email:
         return email
-    # fallback to global
     try:
         result = subprocess.run(
             ["git", "config", "--global", "user.email"],
-            capture_output=True,
-            text=True,
-            timeout=5,
+            capture_output=True, text=True, timeout=5,
         )
         if result.returncode == 0:
             return result.stdout.strip()
@@ -55,14 +56,16 @@ def get_current_user_email(repo_path):
     return None
 
 
-def discover_repos(root_path, max_depth=5):
+def discover_repos(root_path, max_depth=5, ignore_patterns=None):
     """Find git repositories under root_path."""
     repos = []
     root = Path(root_path).resolve()
     if not root.exists():
         return repos
 
-    # Check if root itself is a repo
+    if ignore_patterns is None:
+        ignore_patterns = []
+
     if (root / ".git").is_dir():
         repos.append(root)
 
@@ -72,19 +75,13 @@ def discover_repos(root_path, max_depth=5):
             del dirnames[:]
             continue
 
-        # Prune common non-repo directories to speed things up
-        prune = {
-            "node_modules", "vendor", ".venv", "venv", "__pycache__",
-            ".tox", "dist", "build", ".git", ".idea", ".vscode", "target",
-        }
-        dirnames[:] = [d for d in dirnames if d not in prune]
+        dirnames[:] = [d for d in dirnames if d not in ignore_patterns]
 
         for d in dirnames:
             p = Path(dirpath) / d / ".git"
             if p.is_dir():
                 repos.append(Path(dirpath) / d)
 
-    # Deduplicate and sort
     seen = set()
     unique = []
     for r in repos:
@@ -92,10 +89,10 @@ def discover_repos(root_path, max_depth=5):
         if rp not in seen:
             seen.add(rp)
             unique.append(r)
-    return sorted(unique)
+    return sorted(unique, key=lambda p: p.name.lower())
 
 
-def get_commits(repo_path, since, author_email=None):
+def get_commits(repo_path, since, author_email=None, max_commits=20):
     """Get commits since a time spec, optionally filtering by author."""
     args = [
         "log",
@@ -107,136 +104,150 @@ def get_commits(repo_path, since, author_email=None):
     if author_email:
         args.append(f"--author={author_email}")
 
-    stdout = run_git_command(repo_path, args)
+    stdout = run_git(repo_path, args)
     if not stdout:
         return []
 
     commits = []
-    for line in stdout.splitlines():
+    for line in stdout.splitlines()[:max_commits]:
         parts = line.split("|", 2)
         if len(parts) != 3:
             continue
-        sha, subject, timestamp = parts
-        commits.append({
-            "sha": sha,
-            "subject": subject,
-            "timestamp": timestamp,
-        })
+        commits.append({"sha": parts[0], "subject": parts[1], "timestamp": parts[2]})
     return commits
 
 
 def get_branch(repo_path):
-    """Get current branch name or short sha if detached."""
-    branch = run_git_command(repo_path, ["rev-parse", "--abbrev-ref", "HEAD"])
+    branch = run_git(repo_path, ["rev-parse", "--abbrev-ref", "HEAD"])
     return branch or "unknown"
 
 
 def get_repo_name(repo_path):
-    """Return a clean repo name from path or remote origin."""
-    remote = run_git_command(repo_path, ["remote", "get-url", "origin"])
+    remote = run_git(repo_path, ["remote", "get-url", "origin"])
     if remote:
-        # Extract name from git@host:org/name.git or https://host/org/name.git
-        remote = remote.rstrip("/")
-        name = remote.split("/")[-1].replace(".git", "")
+        name = remote.rstrip("/").split("/")[-1].replace(".git", "")
         if name:
             return name
     return repo_path.name or repo_path.resolve().name
 
 
-def format_output(repos_data, since, markdown=False):
-    """Render the summary."""
-    lines = []
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-    header = f"Standup Summary ({now_str}) — activity since {since}"
+def get_default_since_today():
+    """Return 'since' string for today: 9am today, or end of last workday if weekend/holiday."""
+    now = datetime.now()
+    weekday = now.weekday()  # 0=Mon, 6=Sun
 
-    if markdown:
-        lines.append(f"# {header}\n")
+    if weekday in (5, 6):  # Sat/Sun -> since Friday 9am
+        days_back = weekday - 4
+        since_dt = now - timedelta(days=days_back)
+        since_dt = since_dt.replace(hour=9, minute=0, second=0, microsecond=0)
+    elif weekday == 0 and now.hour < 9:  # Monday before 9am -> since Friday
+        since_dt = (now - timedelta(days=3)).replace(hour=9, minute=0)
+    elif now.hour < 9:
+        since_dt = (now - timedelta(days=1)).replace(hour=9, minute=0)
     else:
-        lines.append(header)
-        lines.append("=" * len(header))
-        lines.append("")
+        since_dt = now.replace(hour=9, minute=0, second=0, microsecond=0)
+
+    return since_dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def format_compact(repos_data, since):
+    """Terminal-friendly compact output."""
+    lines = []
+    now_str = datetime.now().strftime("%a %b %d, %H:%M")
+    lines.append(f"Standup Summary  •  {now_str}  •  since {since}")
+    lines.append("")
 
     total_commits = sum(len(v["commits"]) for v in repos_data.values())
-    active_repos = [r for r, v in repos_data.items() if v["commits"]]
+    active = {r: v for r, v in repos_data.items() if v["commits"]}
 
     if total_commits == 0:
-        lines.append("No commits found. Either you took a well-deserved break, or try widening the time window with --since.")
+        lines.append("No commits found. Take a break, or widen the window with --since.")
         return "\n".join(lines)
 
-    lines.append(f"Active repos: {len(active_repos)} | Total commits: {total_commits}\n")
+    lines.append(f"Active repos: {len(active)}  |  Total commits: {total_commits}\n")
 
-    for repo_path in sorted(active_repos, key=lambda p: p.name.lower()):
-        info = repos_data[repo_path]
+    for repo_path, info in active.items():
         name = info["name"]
         branch = info["branch"]
         commits = info["commits"]
+        stats = info.get("stats")
 
-        if markdown:
-            lines.append(f"## {name} (`{branch}`)")
+        if stats:
+            lines.append(
+                f"• {name} [{branch}]  —  "
+                f"{stats['commits']} commits, "
+                f"{stats['files']} files, "
+                f"+{stats['insertions']}/-{stats['deletions']}"
+            )
         else:
-            lines.append(f"• {name} [{branch}]")
+            lines.append(f"• {name} [{branch}]  —  {len(commits)} commits")
 
         for c in commits:
-            sha = c["sha"]
-            subject = c["subject"]
-            if markdown:
-                lines.append(f"- `{sha}` {subject}")
-            else:
-                lines.append(f"    {sha}  {subject}")
+            lines.append(f"    {c['sha']}  {c['subject']}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def format_markdown(repos_data, since):
+    """Markdown output for Slack/Notion."""
+    lines = []
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    lines.append(f"# Standup Summary ({now_str})\n")
+    lines.append(f"*Activity since {since}*\n")
+
+    total_commits = sum(len(v["commits"]) for v in repos_data.values())
+    active = {r: v for r, v in repos_data.items() if v["commits"]}
+
+    if total_commits == 0:
+        lines.append("No commits found. Either you took a well-deserved break, or try widening the time window with `--since`.\n")
+        return "\n".join(lines)
+
+    lines.append(f"**Active repos:** {len(active)}  |  **Total commits:** {total_commits}\n")
+
+    for repo_path, info in active.items():
+        name = info["name"]
+        branch = info["branch"]
+        commits = info["commits"]
+        stats = info.get("stats")
+
+        stat_line = ""
+        if stats:
+            stat_line = f" — {stats['commits']} commits, {stats['files']} files (+{stats['insertions']}/-{stats['deletions']})"
+
+        lines.append(f"## {name} (`{branch}`){stat_line}")
+        for c in commits:
+            lines.append(f"- `{c['sha']}` {c['subject']}")
         lines.append("")
 
     return "\n".join(lines)
 
 
 def main():
+    defaults = load_config()
+
     parser = argparse.ArgumentParser(
-        description="Generate a standup summary from recent git commits across repos.",
+        description="Generate standup summaries from recent git activity across repos.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  git-done                          # scan current directory, last 24h
-  git-done ~/projects --since "1 week ago"
-  git-done --author "dev@example.com" --md
+  git-done                          # last 24h, current dir
+  git-done --today                  # since 9am today (or Friday if weekend)
+  git-done ~/projects --md          # markdown for Slack
+  git-done --stats                  # include files/lines changed
+  git-done --since "3 days ago" --author "dev@example.com"
         """,
     )
-    parser.add_argument(
-        "path",
-        nargs="?",
-        default=".",
-        help="Root directory to scan for git repos (default: current directory)",
-    )
-    parser.add_argument(
-        "--since",
-        default="24 hours ago",
-        help="Git time spec for how far back to look (default: '24 hours ago')",
-    )
-    parser.add_argument(
-        "--author",
-        default=None,
-        help="Filter by author email (default: your git user.email)",
-    )
-    parser.add_argument(
-        "--depth",
-        type=int,
-        default=5,
-        help="Max directory depth to scan (default: 5)",
-    )
-    parser.add_argument(
-        "--md", "--markdown",
-        action="store_true",
-        dest="markdown",
-        help="Output Markdown formatting",
-    )
-    parser.add_argument(
-        "--all-authors",
-        action="store_true",
-        help="Include commits from all authors (no author filter)",
-    )
-    parser.add_argument(
-        "--version",
-        action="version",
-        version="git-done 0.1.0",
-    )
+    parser.add_argument("path", nargs="?", default=".", help="Root directory to scan")
+    parser.add_argument("--since", default=defaults["since"], help="Git time spec (default: '24 hours ago')")
+    parser.add_argument("--today", action="store_true", help="Since 9am today (or last workday)")
+    parser.add_argument("--author", default=defaults["author"], help="Filter by author email (default: auto-detect)")
+    parser.add_argument("--depth", type=int, default=defaults["depth"], help="Max scan depth (default: 5)")
+    parser.add_argument("--md", "--markdown", action="store_true", dest="markdown", help="Markdown output")
+    parser.add_argument("--stats", action="store_true", help="Show files changed and line counts")
+    parser.add_argument("--all-authors", action="store_true", help="Include all authors")
+    parser.add_argument("--version", action="version", version="git-done 0.2.0")
+    parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
 
     args = parser.parse_args()
 
@@ -245,28 +256,39 @@ Examples:
         print(f"Error: path not found: {root}", file=sys.stderr)
         sys.exit(1)
 
-    repos = discover_repos(root, max_depth=args.depth)
+    since = get_default_since_today() if args.today else args.since
+
+    repos = discover_repos(root, max_depth=args.depth, ignore_patterns=defaults.get("ignore_patterns"))
     if not repos:
         print(f"No git repos found under {root}", file=sys.stderr)
         sys.exit(1)
 
     author = args.author
     if not author and not args.all_authors:
-        # Try to infer from the first repo we find
         author = get_current_user_email(repos[0])
+
+    show_stats = args.stats or (defaults.get("show_stats", True) and not args.no_stats)
 
     repos_data = {}
     for repo in repos:
         name = get_repo_name(repo)
         branch = get_branch(repo)
-        commits = get_commits(repo, args.since, author_email=author)
+        commits = get_commits(repo, since, author_email=author, max_commits=defaults.get("max_commits_per_repo", 20))
+        stats = None
+        if show_stats and commits:
+            stats = get_repo_summary(repo, since, author_email=author)
         repos_data[repo] = {
             "name": name,
             "branch": branch,
             "commits": commits,
+            "stats": stats,
         }
 
-    output = format_output(repos_data, args.since, markdown=args.markdown)
+    if args.markdown:
+        output = format_markdown(repos_data, since)
+    else:
+        output = format_compact(repos_data, since)
+
     print(output)
 
 

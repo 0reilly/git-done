@@ -1,0 +1,14 @@
+{
+  "author": "you@example.com",
+  "since": "24 hours ago",
+  "depth": 5,
+  "markdown": false,
+  "show_stats": true,
+  "max_commits_per_repo": 20,
+  "ignore_patterns": [
+    "node_modules", "vendor", ".venv", "venv", "__pycache__",
+    ".tox", "dist", "build", ".git", ".idea", ".vscode", "target",
+    ".next", ".nuxt", "coverage", ".pytest_cache"
+  ],
+  "exclude_repos": ["legacy-monolith", "third-party-forks"]
+}
