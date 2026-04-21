@@ -13,6 +13,7 @@ Examples:
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -224,6 +225,34 @@ def format_markdown(repos_data, since):
     return "\n".join(lines)
 
 
+def format_json(repos_data, since):
+    """JSON output for programmatic consumption."""
+    active = {r: v for r, v in repos_data.items() if v["commits"]}
+    result = {
+        "generated_at": datetime.now().isoformat(),
+        "since": since,
+        "active_repos": len(active),
+        "total_commits": sum(len(v["commits"]) for v in repos_data.values()),
+        "repos": [],
+    }
+    for repo_path, info in active.items():
+        repo_obj = {
+            "name": info["name"],
+            "branch": info["branch"],
+            "path": str(repo_path),
+            "commits": info["commits"],
+        }
+        if info.get("stats"):
+            repo_obj["stats"] = info["stats"]
+        result["repos"].append(repo_obj)
+    return json.dumps(result, indent=2)
+
+
+def _progress(msg):
+    """Print a progress message to stderr so it doesn't pollute stdout output."""
+    print(msg, file=sys.stderr, end="", flush=True)
+
+
 def interactive_select(repos):
     """Prompt user to select repos interactively. Returns list of selected repos."""
     print(f"\nFound {len(repos)} repo(s). Toggle with number + Enter, 'a' for all, 'q' to skip.\n")
@@ -289,7 +318,9 @@ Examples:
     parser.add_argument("--dry-run", action="store_true", help="List repos that would be scanned and exit")
     parser.add_argument("--copy", "-c", action="store_true", help="Copy output to clipboard")
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
-    parser.add_argument("--version", action="version", version="git-done 0.2.0")
+    parser.add_argument("--json", action="store_true", help="JSON output")
+    parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
+    parser.add_argument("--version", action="version", version="git-done 0.2.2")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
 
     args = parser.parse_args()
@@ -306,6 +337,8 @@ Examples:
         since = get_week_start()
 
     repos = discover_repos(root, max_depth=args.depth, ignore_patterns=defaults.get("ignore_patterns"))
+    if args.exclude:
+        repos = [r for r in repos if not any(pat.lower() in r.name.lower() for pat in args.exclude)]
     if not repos:
         print(f"No git repos found under {root}", file=sys.stderr)
         sys.exit(1)
@@ -329,7 +362,11 @@ Examples:
     show_stats = args.stats or (defaults.get("show_stats", True) and not args.no_stats)
 
     repos_data = {}
+    if len(repos) > 5:
+        _progress(f"Scanning {len(repos)} repos ")
     for repo in repos:
+        if len(repos) > 5:
+            _progress(".")
         name = get_repo_name(repo)
         branch = get_branch(repo)
         commits = get_commits(repo, since, author_email=author, max_commits=defaults.get("max_commits_per_repo", 20))
@@ -342,8 +379,12 @@ Examples:
             "commits": commits,
             "stats": stats,
         }
+    if len(repos) > 5:
+        _progress(" done\n")
 
-    if args.markdown:
+    if args.json:
+        output = format_json(repos_data, since)
+    elif args.markdown:
         output = format_markdown(repos_data, since)
     else:
         output = format_compact(repos_data, since)

@@ -37,6 +37,12 @@ git-done --today --interactive
 # Preview what would be scanned without generating output
 git-done --dry-run ~/projects
 
+# JSON output for CI pipelines or dashboards
+git-done --today --json
+
+# Exclude noisy repos
+git-done --today --exclude legacy --exclude vendor
+
 # Save to file and copy to clipboard
 git-done --today --md --output standup.md --copy
 ```
@@ -118,6 +124,8 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--dry-run` | Preview repos that would be scanned |
 | `--copy` / `-c` | Copy output to clipboard |
 | `--output FILE` / `-o FILE` | Save output to file |
+| `--json` | JSON output for programmatic use |
+| `--exclude PATTERN` | Exclude repos matching pattern (repeatable) |
 | `--since "3 days ago"` | Custom time window |
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |

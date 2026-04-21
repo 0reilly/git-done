@@ -36,3 +36,25 @@ def test_output_file():
     assert result.returncode == 0
     assert out.exists()
     assert "Standup Summary" in out.read_text()
+
+
+def test_json_output():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--json"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "generated_at" in result.stdout
+    assert "repos" in result.stdout
+    assert repo.name in result.stdout
+
+
+def test_exclude_pattern():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo.parent), "--since", "1 week ago", "--dry-run", "--exclude", repo.name],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert repo.name not in result.stdout
