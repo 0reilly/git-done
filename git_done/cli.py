@@ -95,8 +95,8 @@ def discover_repos(root_path, max_depth=5, ignore_patterns=None):
     return sorted(unique, key=lambda p: p.name.lower())
 
 
-def get_commits(repo_path, since, author_email=None, max_commits=20, include_author=False):
-    """Get commits since a time spec, optionally filtering by author."""
+def get_commits(repo_path, since, author_email=None, max_commits=20, include_author=False, until=None, grep=None):
+    """Get commits since a time spec, optionally filtering by author, until, or message grep."""
     fmt = "%h|%s|%ci"
     if include_author:
         fmt = "%h|%s|%ci|%ae"
@@ -109,6 +109,10 @@ def get_commits(repo_path, since, author_email=None, max_commits=20, include_aut
     ]
     if author_email:
         args.append(f"--author={author_email}")
+    if until:
+        args.append(f"--until={until}")
+    if grep:
+        args.append(f"--grep={grep}")
 
     stdout = run_git(repo_path, args)
     if not stdout:
@@ -459,6 +463,7 @@ Examples:
     )
     parser.add_argument("path", nargs="?", default=".", help="Root directory to scan")
     parser.add_argument("--since", default=defaults["since"], help="Git time spec (default: '24 hours ago')")
+    parser.add_argument("--until", default=None, help="Git time spec for end of range (default: now)")
     parser.add_argument("--today", action="store_true", help="Since 9am today (or last workday)")
     parser.add_argument("--week", action="store_true", help="Since start of this week (Monday)")
     parser.add_argument("--author", default=defaults["author"], help="Filter by author email (default: auto-detect)")
@@ -478,6 +483,7 @@ Examples:
     parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
     parser.add_argument("--group-by-author", "-g", action="store_true", help="Group commits by author (team standup mode)")
     parser.add_argument("--format", choices=["compact", "markdown", "json", "csv", "jira"], default="compact", help="Output format (default: compact)")
+    parser.add_argument("--grep", default=None, help="Filter commits by message regex (git --grep)")
 
     args = parser.parse_args()
 
@@ -541,6 +547,8 @@ Examples:
                 author_email=author,
                 max_commits=defaults.get("max_commits_per_repo", 20),
                 include_author=group_by_author,
+                until=args.until,
+                grep=args.grep,
             )
             stats = None
             dirty = False

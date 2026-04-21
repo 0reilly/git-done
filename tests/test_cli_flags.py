@@ -121,3 +121,69 @@ def test_group_by_author():
     assert "Team Standup" in result.stdout
     assert "t@t.com" in result.stdout
     assert "x" in result.stdout
+
+
+def test_csv_output():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--format", "csv"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "repo,branch,sha,subject,author,timestamp" in result.stdout
+    assert repo.name in result.stdout
+
+
+def test_jira_output():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--format", "jira"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "h2. Standup Summary" in result.stdout
+    assert "h3." in result.stdout
+    assert repo.name in result.stdout
+
+
+def test_format_flag_with_markdown():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--format", "markdown"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "# Standup Summary" in result.stdout
+
+
+def test_format_compact_default():
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--format", "compact"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "Standup Summary" in result.stdout
+    assert "# Standup Summary" not in result.stdout
+
+
+def test_grep_filter():
+    """--grep should filter commits by message."""
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--grep", "nonexistent"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "Total commits: 0" in result.stdout or "No commits found" in result.stdout
+
+
+def test_until_filter():
+    """--until should limit commits to before a time."""
+    repo = setup_repo_with_commit()
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(repo), "--since", "1 week ago", "--until", "1 year ago"],
+        capture_output=True, text=True, cwd=str(repo),
+    )
+    assert result.returncode == 0
+    assert "Total commits: 0" in result.stdout or "No commits found" in result.stdout
