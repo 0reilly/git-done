@@ -14,6 +14,7 @@ Examples:
 
 import argparse
 import json
+import concurrent.futures
 import os
 import subprocess
 import sys
@@ -124,6 +125,12 @@ def get_branch(repo_path):
     return branch or "unknown"
 
 
+def has_uncommitted_changes(repo_path):
+    """Return True if the repo has uncommitted changes (staged or unstaged)."""
+    status = run_git(repo_path, ["status", "--porcelain"])
+    return bool(status and status.strip())
+
+
 def get_repo_name(repo_path):
     remote = run_git(repo_path, ["remote", "get-url", "origin"])
     if remote:
@@ -190,6 +197,13 @@ def format_compact(repos_data, since):
             lines.append(f"    {c['sha']}  {c['subject']}{suffix}")
         lines.append("")
 
+    dirty = [v for v in repos_data.values() if not v["commits"] and v.get("dirty")]
+    if dirty:
+        lines.append("Uncommitted changes:")
+        for info in dirty:
+            lines.append(f"  • {info['name']} [{info['branch']}]  —  working tree dirty")
+        lines.append("")
+
     return "\n".join(lines)
 
 
@@ -224,6 +238,13 @@ def format_markdown(repos_data, since):
             rel = format_relative_time(c.get("timestamp", ""))
             suffix = f" — {rel}" if rel else ""
             lines.append(f"- `{c['sha']}` {c['subject']}{suffix}")
+        lines.append("")
+
+    dirty = [v for v in repos_data.values() if not v["commits"] and v.get("dirty")]
+    if dirty:
+        lines.append("### Repos with uncommitted changes\n")
+        for info in dirty:
+            lines.append(f"- **{info['name']}** (`{info['branch']}`)")
         lines.append("")
 
     return "\n".join(lines)
@@ -324,7 +345,7 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.5")
+    parser.add_argument("--version", action="version", version="git-done 0.2.6")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
     parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
@@ -377,26 +398,45 @@ Examples:
 
     show_stats = args.stats or (defaults.get("show_stats", True) and not args.no_stats)
 
+    def _scan_repo(repo):
+        """Scan a single repo; used by ThreadPoolExecutor."""
+        try:
+            name = get_repo_name(repo)
+            branch = get_branch(repo)
+            commits = get_commits(repo, since, author_email=author, max_commits=defaults.get("max_commits_per_repo", 20))
+            stats = None
+            dirty = False
+            if show_stats and commits:
+                stats = get_repo_summary(repo, since, author_email=author)
+            if not commits:
+                dirty = has_uncommitted_changes(repo)
+            return repo, {
+                "name": name,
+                "branch": branch,
+                "commits": commits,
+                "stats": stats,
+                "dirty": dirty,
+            }
+        except Exception:
+            return repo, {"name": repo.name, "branch": "unknown", "commits": [], "stats": None, "dirty": False}
+
     repos_data = {}
-    if len(repos) > 5 and not args.quiet:
-        _progress(f"Scanning {len(repos)} repos ")
-    for repo in repos:
+    use_threads = len(repos) > 3
+    if use_threads:
         if len(repos) > 5 and not args.quiet:
-            _progress(".")
-        name = get_repo_name(repo)
-        branch = get_branch(repo)
-        commits = get_commits(repo, since, author_email=author, max_commits=defaults.get("max_commits_per_repo", 20))
-        stats = None
-        if show_stats and commits:
-            stats = get_repo_summary(repo, since, author_email=author)
-        repos_data[repo] = {
-            "name": name,
-            "branch": branch,
-            "commits": commits,
-            "stats": stats,
-        }
-    if len(repos) > 5 and not args.quiet:
-        _progress(" done\n")
+            _progress(f"Scanning {len(repos)} repos ")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(repos))) as executor:
+            results = list(executor.map(_scan_repo, repos))
+            if len(repos) > 5 and not args.quiet:
+                _progress("." * len(repos))
+            for repo, data in results:
+                repos_data[repo] = data
+        if len(repos) > 5 and not args.quiet:
+            _progress(" done\n")
+    else:
+        for repo in repos:
+            repo, data = _scan_repo(repo)
+            repos_data[repo] = data
 
     if args.json:
         output = format_json(repos_data, since)

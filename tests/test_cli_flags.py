@@ -83,3 +83,28 @@ def test_init_creates_config():
     assert rc.exists()
     text = rc.read_text()
     assert "author" in text
+
+
+def test_parallel_scan_multiple_repos():
+    """Parallel scanning should handle multiple repos without error."""
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    root = Path(tmp)
+    for name in ("repo-a", "repo-b", "repo-c"):
+        r = root / name
+        r.mkdir()
+        subprocess.run(["git", "init"], cwd=r, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=r, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "T"], cwd=r, capture_output=True)
+        (r / "f.txt").write_text(name)
+        subprocess.run(["git", "add", "."], cwd=r, capture_output=True)
+        subprocess.run(["git", "commit", "-m", f"init {name}"], cwd=r, capture_output=True)
+
+    result = subprocess.run(
+        ["python3", "-m", "git_done.cli", str(root), "--since", "1 week ago", "--dry-run"],
+        capture_output=True, text=True, cwd=str(root),
+    )
+    assert result.returncode == 0
+    assert "repo-a" in result.stdout
+    assert "repo-b" in result.stdout
+    assert "repo-c" in result.stdout
