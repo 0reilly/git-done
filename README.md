@@ -139,9 +139,11 @@ Environment overrides: `GIT_DONE_AUTHOR`, `GIT_DONE_SINCE`.
 | `--quiet` / `-q` | Suppress progress and non-essential messages |
 | `--init` | Create a sample `.git-donerc` in the current directory |
 | `--group-by-author` / `-g` | Group commits by author (team standup mode) |
-| `--since "3 days ago"` | Custom time window |
+| `--since "3 days ago"` | Custom time window start |
+| `--until "yesterday"` | Custom time window end |
 | `--author "dev@example.com"` | Filter by email |
 | `--all-authors` | Include everyone's commits |
+| `--grep "fix"` | Filter commits by message regex |
 | `--depth 3` | Limit directory recursion |
 
 ## Shell Completions

@@ -477,13 +477,14 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.8")
+    parser.add_argument("--version", action="version", version="git-done 0.2.10")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress progress and non-essential messages")
     parser.add_argument("--init", action="store_true", help="Create a sample .git-donerc in the current directory and exit")
     parser.add_argument("--group-by-author", "-g", action="store_true", help="Group commits by author (team standup mode)")
     parser.add_argument("--format", choices=["compact", "markdown", "json", "csv", "jira"], default="compact", help="Output format (default: compact)")
     parser.add_argument("--grep", default=None, help="Filter commits by message regex (git --grep)")
+    parser.add_argument("--max-commits", type=int, default=None, help="Max commits per repo (overrides config)")
 
     args = parser.parse_args()
 
@@ -545,7 +546,7 @@ Examples:
             commits = get_commits(
                 repo, since,
                 author_email=author,
-                max_commits=defaults.get("max_commits_per_repo", 20),
+                max_commits=args.max_commits or defaults.get("max_commits_per_repo", 20),
                 include_author=group_by_author,
                 until=args.until,
                 grep=args.grep,
