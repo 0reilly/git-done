@@ -55,17 +55,17 @@ Standup Summary  •  Tue Apr 21, 09:15  •  since 2025-04-21 09:00:00
 Active repos: 3  |  Total commits: 7
 
 • api-service [main]  —  2 commits, 4 files, +153/-22
-    a1b2c3d  Add rate-limit middleware
-    e4f5g6h  Fix auth token refresh edge case
+    a1b2c3d  Add rate-limit middleware  (10:15)
+    e4f5g6h  Fix auth token refresh edge case  (11:42)
 
 • web-app [feat/dashboard]  —  3 commits, 12 files, +420/-89
-    i7j8k9l  Wire up analytics chart component
-    j8k9l0m  Update chart data fetching hook
-    k9l0m1n  Fix tooltip positioning on mobile
+    i7j8k9l  Wire up analytics chart component  (09:30)
+    j8k9l0m  Update chart data fetching hook  (14:05)
+    k9l0m1n  Fix tooltip positioning on mobile  (15:20)
 
 • infra [master]  —  2 commits, 2 files, +45/-8
-    m0n1o2p  Update staging Terraform module
-    n1o2p3q  Add CloudWatch alarm for queue depth
+    m0n1o2p  Update staging Terraform module  (09:12)
+    n1o2p3q  Add CloudWatch alarm for queue depth  (16:48)
 ```
 
 ### Markdown Mode (`--md`)
@@ -78,8 +78,8 @@ Active repos: 3  |  Total commits: 7
 **Active repos:** 3  |  **Total commits:** 7
 
 ## api-service (`main`) — 2 commits, 4 files (+153/-22)
-- `a1b2c3d` Add rate-limit middleware
-- `e4f5g6h` Fix auth token refresh edge case
+- `a1b2c3d` Add rate-limit middleware — 10:15
+- `e4f5g6h` Fix auth token refresh edge case — 11:42
 ```
 
 ## Interactive Mode

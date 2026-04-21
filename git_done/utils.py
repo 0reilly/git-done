@@ -49,3 +49,31 @@ def format_duration(seconds: int) -> str:
     if m > 0:
         return f"{m}m {s}s"
     return f"{s}s"
+
+
+def format_relative_time(timestamp_str: str) -> str:
+    """Format a git timestamp as a short relative time, e.g. '14:32' or 'yesterday'.
+    Input format expected: '2025-04-21 14:32:05 -0400' or ISO format.
+    """
+    try:
+        # Try git format: 2025-04-21 14:32:05 -0400
+        if " " in timestamp_str and "-" in timestamp_str.split()[0]:
+            dt = datetime.strptime(timestamp_str[:19], "%Y-%m-%d %H:%M:%S")
+        else:
+            dt = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
+            dt = dt.replace(tzinfo=None)
+    except Exception:
+        return ""
+
+    now = datetime.now()
+    delta = now - dt
+    if delta.days >= 2:
+        return dt.strftime("%b %d")
+    elif delta.days == 1:
+        return "yesterday " + dt.strftime("%H:%M")
+    elif delta.total_seconds() < 60:
+        return "just now"
+    elif delta.total_seconds() < 3600:
+        return f"{int(delta.total_seconds() // 60)}m ago"
+    else:
+        return dt.strftime("%H:%M")

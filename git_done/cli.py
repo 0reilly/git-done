@@ -22,7 +22,7 @@ from pathlib import Path
 
 from git_done.config import load_config
 from git_done.diff import get_repo_summary
-from git_done.utils import copy_to_clipboard, write_file, get_week_start
+from git_done.utils import copy_to_clipboard, write_file, get_week_start, format_relative_time
 
 
 def run_git(repo_path, args):
@@ -185,7 +185,9 @@ def format_compact(repos_data, since):
             lines.append(f"• {name} [{branch}]  —  {len(commits)} commits")
 
         for c in commits:
-            lines.append(f"    {c['sha']}  {c['subject']}")
+            rel = format_relative_time(c.get("timestamp", ""))
+            suffix = f"  ({rel})" if rel else ""
+            lines.append(f"    {c['sha']}  {c['subject']}{suffix}")
         lines.append("")
 
     return "\n".join(lines)
@@ -219,7 +221,9 @@ def format_markdown(repos_data, since):
 
         lines.append(f"## {name} (`{branch}`){stat_line}")
         for c in commits:
-            lines.append(f"- `{c['sha']}` {c['subject']}")
+            rel = format_relative_time(c.get("timestamp", ""))
+            suffix = f" — {rel}" if rel else ""
+            lines.append(f"- `{c['sha']}` {c['subject']}{suffix}")
         lines.append("")
 
     return "\n".join(lines)
@@ -320,7 +324,7 @@ Examples:
     parser.add_argument("--output", "-o", type=Path, help="Write output to file")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--exclude", action="append", default=[], help="Exclude repo names matching pattern (can repeat)")
-    parser.add_argument("--version", action="version", version="git-done 0.2.2")
+    parser.add_argument("--version", action="version", version="git-done 0.2.3")
     parser.add_argument("--no-stats", action="store_true", help="Hide diff stats (overrides config)")
 
     args = parser.parse_args()
